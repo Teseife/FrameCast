@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Sparkle. Xcode merges these into the Info.plist it generates. See RELEASING.md. -->
+	<key>SUFeedURL</key>
+	<string>https://teseife.github.io/FrameCast-releases/appcast.xml</string>
+	<!-- The public half of the update signing key. Sparkle refuses updates not signed with its private half. -->
+	<key>SUPublicEDKey</key>
+	<string>Z2bu21NjnSa4bgsN6ThuT0l1ypoY63Iwd6B6lz6yW4w=</string>
+	<!-- Check without asking first, about once a day. Users can turn it off in Settings. -->
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
+	<!-- Check the signature before unpacking the download, not after. -->
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+</dict>
+</plist>

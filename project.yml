@@ -1,0 +1,112 @@
+name: FrameCast
+options:
+  bundleIdPrefix: dev.framecast
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+packages:
+  # In-app updates. The official repo, not a fork.
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: 2.10.1
+  # Crash reports, only while Settings > Privacy > Send crash reports is on (CrashReporting.swift).
+  Sentry:
+    url: https://github.com/getsentry/sentry-cocoa
+    from: 9.34.0
+  # Anonymous usage counts, only while Settings > Privacy > Share anonymous usage data is on
+  # (Analytics.swift).
+  PostHog:
+    url: https://github.com/PostHog/posthog-ios
+    from: 3.97.1
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    CODE_SIGNING_ALLOWED: "NO"
+    GENERATE_INFOPLIST_FILE: "YES"
+    # The version users see, and the build number Sparkle compares to find updates.
+    # Raise the build number by 1 for every release. See RELEASING.md.
+    MARKETING_VERSION: "1.0.2"
+    CURRENT_PROJECT_VERSION: "3"
+    INFOPLIST_KEY_NSCameraUsageDescription: "FrameCast captures the display of your connected iPhone or iPad."
+    INFOPLIST_KEY_NSMicrophoneUsageDescription: "FrameCast can record audio supplied by a connected capture device."
+    INFOPLIST_KEY_LSApplicationCategoryType: "public.app-category.video"
+    # Shown in About FrameCast, above the credits (Resources/Credits.html).
+    INFOPLIST_KEY_NSHumanReadableCopyright: "© 2026 Sidwell Labs"
+    # Required for notarization. tools/build-mac.sh and tools/release.sh sign with it.
+    ENABLE_HARDENED_RUNTIME: "YES"
+  configs:
+    # Features that aren't shipped yet are off by default, in every configuration. Agent control
+    # is turned on for a Debug build with FRAMECAST_AGENT_CONTROL=1 tools/build-mac.sh (see
+    # FeatureFlags.swift).
+    Debug:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: "DEBUG"
+targets:
+  FrameCast:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/FrameCastApp
+      - path: Sources/FrameCastCore
+      # The app icon, made in Icon Composer's format: a background fill plus layers in Assets/.
+      # Xcode turns it into the macOS 26 icon and the flat icon older macOS versions show.
+      - path: Resources/AppIcon.icon
+      # Looping clips for the welcome tour and tips, copied as a folder: Onboarding/<name>.mp4.
+      - path: Resources/Onboarding
+        type: folder
+        buildPhase: resources
+      # Licence notices for every bundled library, shown in About FrameCast. Written by
+      # tools/make-credits.py; run it again when a dependency changes.
+      - path: Resources/Credits.html
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.framecast.app
+        PRODUCT_NAME: FrameCast
+        INFOPLIST_KEY_CFBundleDisplayName: FrameCast
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Keys Xcode has no build setting for, merged into the generated Info.plist: Sparkle's
+        # feed address, public key and check schedule.
+        INFOPLIST_FILE: Resources/FrameCast-Info.plist
+        # Camera and audio input, which hardened runtime blocks unless declared.
+        CODE_SIGN_ENTITLEMENTS: Resources/FrameCast.entitlements
+    dependencies:
+      - package: Sparkle
+      # Sentry's prebuilt static framework, linked into the app: nothing extra to sign in release.sh.
+      - package: Sentry
+        product: Sentry
+      - package: PostHog
+      - target: framecast-mcp
+        embed: true
+        link: false
+        copy:
+          destination: executables
+    postBuildScripts:
+      # WebM export uses a small ffmpeg built by tools/build-ffmpeg.sh (not committed). Without it
+      # the app falls back to a Homebrew ffmpeg. FRAMECAST_REQUIRE_FFMPEG=1 makes it an error,
+      # for release builds.
+      - name: Bundle ffmpeg
+        basedOnDependencyAnalysis: false
+        script: |
+          SRC="$SRCROOT/Vendor/ffmpeg"
+          DEST="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH"
+          if [ -x "$SRC/ffmpeg" ]; then
+            mkdir -p "$DEST/Helpers" "$DEST/Resources/Licenses"
+            cp "$SRC/ffmpeg" "$DEST/Helpers/ffmpeg"
+            cp "$SRC"/licenses/* "$DEST/Resources/Licenses/"
+          elif [ -n "${FRAMECAST_REQUIRE_FFMPEG:-}" ]; then
+            echo "error: Vendor/ffmpeg/ffmpeg is missing. Run tools/build-ffmpeg.sh first."
+            exit 1
+          else
+            echo "warning: Vendor/ffmpeg/ffmpeg is missing, so WebM export needs Homebrew's ffmpeg. Run tools/build-ffmpeg.sh to bundle one."
+          fi
+    scheme:
+      testTargets: []
+  framecast-mcp:
+    type: tool
+    platform: macOS
+    sources:
+      - path: Sources/FrameCastMCP
+    settings:
+      base:
+        PRODUCT_NAME: framecast-mcp

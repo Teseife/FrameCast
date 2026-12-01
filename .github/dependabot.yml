@@ -1,0 +1,16 @@
+# Proposes updates to the GitHub Actions in .github/workflows as pull requests, keeping their
+# pinned commit SHAs current. The Swift packages are declared in project.yml (XcodeGen), which
+# Dependabot can't read, so check Sparkle, Sentry and PostHog by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+      # Security fixes for actions, one pull request for all of them, as soon as they're out.
+      actions-security:
+        applies-to: security-updates
+        patterns: ["*"]

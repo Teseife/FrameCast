@@ -1,0 +1,36 @@
+name: Bug report
+description: Something in FrameCast doesn't work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: FrameCast version
+      description: FrameCast → About FrameCast.
+      placeholder: 1.0.2 (3)
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: macOS 26.1
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and iOS version
+      description: The iPhone or iPad, how it's connected (USB or iPhone Mirroring), and its iOS version.
+      placeholder: iPhone 17 Pro over USB, iOS 26.1
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or anything else

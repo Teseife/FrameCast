@@ -1,0 +1,49 @@
+name: Build FrameCast
+
+# Runs once per pull request commit and once when main changes (not on every branch push as well).
+# It runs for every change, docs included, because main requires it to pass before a merge. But:
+# - not for draft pull requests, until they're marked ready (a skipped run counts as passing);
+# - a newer commit on the same branch or PR cancels the run still going for the older one.
+# Run it by hand from the Actions tab (workflow_dispatch) whenever you want a build anyway.
+# Releases are built, signed and notarized on a Mac by tools/release.sh, not here, so this workflow
+# never sees a signing certificate or the update key. Actions are pinned to full commit SHAs (a tag
+# can be moved); Dependabot proposes updates.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    if: github.event.pull_request.draft != true
+    runs-on: macos-26
+    # A normal run takes about 3 minutes (longer only when ffmpeg has to be rebuilt). Stop a stuck
+    # one before it burns the month's minutes.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Portable tests and source checks
+        run: bash tools/check-source.sh
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Cache bundled ffmpeg
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: Vendor/ffmpeg
+          key: ffmpeg-${{ runner.os }}-${{ hashFiles('tools/build-ffmpeg.sh') }}
+      - name: Build bundled ffmpeg
+        run: |
+          if [ ! -x Vendor/ffmpeg/ffmpeg ]; then
+            brew install nasm pkgconf
+            bash tools/build-ffmpeg.sh
+          fi
+      - name: Compile native macOS app
+        run: CONFIGURATION=Release FRAMECAST_REQUIRE_FFMPEG=1 bash tools/build-mac.sh
